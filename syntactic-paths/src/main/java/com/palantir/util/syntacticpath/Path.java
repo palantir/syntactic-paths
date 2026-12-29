@@ -57,7 +57,7 @@ public final class Path implements Comparable<Path> {
     public static final String SEPARATOR = "/";
     public static final String BACKWARDS_PATH = "..";
 
-    static final Joiner PATH_JOINER = Joiner.on(SEPARATOR_CHAR).skipNulls();
+    private static final Joiner PATH_JOINER = Joiner.on(SEPARATOR_CHAR).skipNulls();
     private static final char ILLEGAL_CHARACTER = (char) 0;
     private static final String ILLEGAL_SEGMENT = ".";
 
