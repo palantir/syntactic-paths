@@ -16,6 +16,7 @@
 
 package com.palantir.util.syntacticpath;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -23,6 +24,7 @@ import org.openjdk.jmh.annotations.Fork;
 import org.openjdk.jmh.annotations.Measurement;
 import org.openjdk.jmh.annotations.Mode;
 import org.openjdk.jmh.annotations.OutputTimeUnit;
+import org.openjdk.jmh.annotations.Param;
 import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Threads;
@@ -38,6 +40,11 @@ import org.openjdk.jmh.annotations.Warmup;
 @SuppressWarnings({"designforextension", "NullAway"})
 public class PathsBenchmark {
 
+    @Param("/test/foo/bar")
+    private String input;
+
+    private final Path prefix = Paths.get("/test");
+
     @Benchmark
     public Path stringOne() {
         return Paths.get("/test");
@@ -45,7 +52,22 @@ public class PathsBenchmark {
 
     @Benchmark
     public Path stringThree() {
-        return Paths.get("/test/foo/bar");
+        return Paths.get(input);
+    }
+
+    @Benchmark
+    public List<String> parseAndReadSegments() {
+        return Paths.get(input).getSegments();
+    }
+
+    @Benchmark
+    public String parseAndRender() {
+        return Paths.get(input).toString();
+    }
+
+    @Benchmark
+    public boolean parseAndCheckPrefix() {
+        return Paths.get(input).startsWithSegment(prefix);
     }
 
     @Benchmark

@@ -40,7 +40,8 @@ public class ResolveBenchmark {
     private final Path base = Paths.get("/test/foo/");
     private final Path relative = Paths.get("bar/baz");
     private final Path empty = Paths.get("");
-    private final Path deep = Paths.get("dir/".repeat(64));
+    private final String deepInput = "dir/".repeat(64);
+    private final Path deep = Paths.get(deepInput);
 
     @Benchmark
     public Path resolve() {
@@ -60,5 +61,10 @@ public class ResolveBenchmark {
     @Benchmark
     public Path toAbsolutePathDeep() {
         return deep.toAbsolutePath();
+    }
+
+    @Benchmark
+    public Path parseAndToAbsolutePathDeep() {
+        return Paths.get(deepInput).toAbsolutePath();
     }
 }
