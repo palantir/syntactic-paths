@@ -22,9 +22,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import com.palantir.logsafe.exceptions.SafeNullPointerException;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 public final class PathsTest {
+
+    @Test
+    public void testCachedRepresentationsSurviveNormalization() {
+        for (Path path : new Path[] {
+            Paths.get("/a/b"), Paths.get("/a//c/../b"), Paths.get("/a").resolve("b")
+        }) {
+            String text = path.toString();
+            List<String> segments = path.getSegments();
+            assertThat(path.normalize().toString()).isEqualTo("/a/b");
+            assertThat(path.toString()).isSameAs(text);
+            assertThat(path.getSegments()).isSameAs(segments);
+        }
+    }
 
     @Test
     public void testCanonicalTextAndSegments() {
