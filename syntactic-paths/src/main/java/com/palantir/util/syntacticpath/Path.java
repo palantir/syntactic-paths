@@ -130,7 +130,7 @@ public final class Path implements Comparable<Path> {
     public Path normalize() {
         Path path = this.normalizedPath;
         if (path == null) {
-            path = normalizeInternal();
+            path = getSegments().contains(BACKWARDS_PATH) ? normalizeInternal() : this;
             this.normalizedPath = path;
         }
         return path;
