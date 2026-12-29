@@ -32,6 +32,7 @@ apply plugin: 'com.palantir.jdks'
 apply plugin: 'com.palantir.jdks.latest'
 
 javaVersions {
+    javaCompiler = 21
     libraryTarget = 17
     runtime = 25
 }
