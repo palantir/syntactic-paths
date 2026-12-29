@@ -33,16 +33,6 @@ tasks.jmhCompileGeneratedClasses {
     options.annotationProcessorPath = configurations.jmhAnnotationProcessor
 }
 
-plugins.withId("net.ltgt.errorprone") {
-    tasks.jmhCompileGeneratedClasses {
-        options.errorprone {
-            enabled = true
-            // JMH generates duplicate field names like byte p000, p001, p002
-            disable("HidingField")
-        }
-    }
-}
-
 def resultsDir(Project project) {
     String circleArtifactsDir = System.getenv("CIRCLE_ARTIFACTS");
     if (circleArtifactsDir == null) {
