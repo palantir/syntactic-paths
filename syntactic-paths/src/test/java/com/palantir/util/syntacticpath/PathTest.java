@@ -198,6 +198,16 @@ public final class PathTest {
     }
 
     @Test
+    public void testResolve_emptyPaths() {
+        Path empty = new Path("");
+        assertThat(empty.resolve(new Path("a/b/"))).isEqualTo(new Path("a/b/"));
+        assertThat(new Path("/a/").resolve(empty)).isEqualTo(new Path("/a"));
+        assertThat(new Path("a").resolve(new Path("b/../").normalize())).isEqualTo(new Path("a/"));
+        assertThat(empty.toAbsolutePath().isAbsolute()).isTrue();
+        assertThat(empty.toAbsolutePath().isFolder()).isFalse();
+    }
+
+    @Test
     public void testResolve_doesNotNormalizePaths() {
         assertThat(new Path("a/b").resolve(new Path(".."))).isEqualTo(new Path("a/b/.."));
         assertThat(new Path("a/b").resolve(new Path("../.."))).isEqualTo(new Path("a/b/../.."));
