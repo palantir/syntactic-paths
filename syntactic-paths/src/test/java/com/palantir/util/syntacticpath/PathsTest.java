@@ -18,11 +18,54 @@ package com.palantir.util.syntacticpath;
 
 import static com.palantir.logsafe.testing.Assertions.assertThatLoggableExceptionThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import com.palantir.logsafe.exceptions.SafeNullPointerException;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 public final class PathsTest {
+
+    @Test
+    public void testCachedRepresentationsSurviveNormalization() {
+        for (Path path : new Path[] {
+            Paths.get("/a/b"), Paths.get("/a//c/../b"), Paths.get("/a").resolve("b")
+        }) {
+            String text = path.toString();
+            List<String> segments = path.getSegments();
+            assertThat(path.normalize().toString()).isEqualTo("/a/b");
+            assertThat(path.toString()).isSameAs(text);
+            assertThat(path.getSegments()).isSameAs(segments);
+        }
+    }
+
+    @Test
+    public void testCanonicalTextAndSegments() {
+        Path path = Paths.get("//a.b///.config/文/..//");
+        assertThat(path.toString()).isEqualTo("/a.b/.config/文/../");
+        assertThat(path.getSegments()).containsExactly("a.b", ".config", "文", "..");
+        assertThat(path.normalize().toString()).isEqualTo("/a.b/.config/");
+        assertThat(Paths.get("///").toString()).isEqualTo("/");
+
+        Path canonical = Paths.get("/a.b/.config/文/../");
+        assertThat(canonical.getSegments()).isEqualTo(path.getSegments());
+        assertThat(canonical).isEqualTo(path).hasSameHashCodeAs(path);
+
+        Path plain = Paths.get("/a.b/文/");
+        assertThat(plain.getSegments()).containsExactly("a.b", "文");
+        assertThatThrownBy(() -> plain.getSegments().clear()).isInstanceOf(UnsupportedOperationException.class);
+        assertThat(plain.toString()).isEqualTo("/a.b/文/");
+    }
+
+    @Test
+    public void testRejectsDotSegmentsAtConstruction() {
+        for (String path : new String[] {".", "./a", "a/.", "/a/./", "a//.//b"}) {
+            assertThatLoggableExceptionThrownBy(() -> Paths.get(path))
+                    .isInstanceOf(SafeIllegalArgumentException.class)
+                    .hasMessageStartingWith("Path contains illegal segments");
+        }
+    }
 
     @Test
     public void test_singleElement() {
