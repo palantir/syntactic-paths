@@ -45,6 +45,19 @@ public class PathsBenchmark {
 
     private final Path prefix = Paths.get("/test");
 
+    private final Path canonical = Paths.get("/test/foo/bar");
+    private final Path resolved = prefix.resolve("foo/bar");
+
+    @Benchmark
+    public List<String> cachedSegments() {
+        return canonical.getSegments();
+    }
+
+    @Benchmark
+    public String cachedString() {
+        return resolved.toString();
+    }
+
     @Benchmark
     public Path stringOne() {
         return Paths.get("/test");
