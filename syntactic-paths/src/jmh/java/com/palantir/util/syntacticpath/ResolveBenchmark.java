@@ -39,9 +39,20 @@ import org.openjdk.jmh.annotations.Warmup;
 public class ResolveBenchmark {
     private final Path base = Paths.get("/test/foo/");
     private final Path relative = Paths.get("bar/baz");
+    private final Path child = Paths.get("test/foo/bar");
     private final Path empty = Paths.get("");
     private final String deepInput = "dir/".repeat(64);
     private final Path deep = Paths.get(deepInput);
+
+    @Benchmark
+    public String resolveAndRender() {
+        return Path.ROOT_PATH.resolve(child).toString();
+    }
+
+    @Benchmark
+    public String resolveAndRenderDeep() {
+        return Path.ROOT_PATH.resolve(deep).toString();
+    }
 
     @Benchmark
     public Path resolve() {

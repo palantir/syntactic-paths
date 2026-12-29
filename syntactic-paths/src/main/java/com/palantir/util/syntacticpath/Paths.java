@@ -18,8 +18,7 @@ package com.palantir.util.syntacticpath;
 
 import com.google.common.base.Strings;
 import com.palantir.logsafe.Preconditions;
-import java.util.Arrays;
-import java.util.stream.Collectors;
+import java.util.StringJoiner;
 
 /** Factory methods for {@link Path}s. */
 public final class Paths {
@@ -32,8 +31,13 @@ public final class Paths {
      */
     public static Path get(String... segments) {
         Preconditions.checkNotNull(segments, "segments cannot be null");
-        return new Path(Path.PATH_JOINER.join(
-                Arrays.stream(segments).filter(s -> !Strings.isNullOrEmpty(s)).collect(Collectors.toList())));
+        StringJoiner joined = Path.newSegmentJoiner(/* absolute= */ false, /* folder= */ false);
+        for (String segment : segments) {
+            if (!Strings.isNullOrEmpty(segment)) {
+                joined.add(segment);
+            }
+        }
+        return new Path(joined.toString());
     }
 
     public static Path get(String segment) {

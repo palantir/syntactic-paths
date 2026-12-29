@@ -28,6 +28,14 @@ import org.junit.jupiter.api.Test;
 public final class PathsTest {
 
     @Test
+    public void testJoinEmptySegments() {
+        assertThat(Paths.get("", null, "").toString()).isEmpty();
+        assertThat(Paths.get("a/../").normalize().toString()).isEmpty();
+        assertThat(Paths.get("/a/../").normalize().toString()).isEqualTo("/");
+        assertThat(Path.ROOT_PATH.resolve("").toString()).isEqualTo("/");
+    }
+
+    @Test
     public void testCachedRepresentationsSurviveNormalization() {
         for (Path path : new Path[] {
             Paths.get("/a/b"), Paths.get("/a//c/../b"), Paths.get("/a").resolve("b")
