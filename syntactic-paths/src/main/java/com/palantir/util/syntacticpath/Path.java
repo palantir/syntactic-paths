@@ -61,21 +61,19 @@ public final class Path implements Comparable<Path> {
     private static final char ILLEGAL_CHARACTER = (char) 0;
     private static final String ILLEGAL_SEGMENT = ".";
 
-    // Keep the original immutable representation in a final field. Concurrent readers can safely
-    // recompute a missing cache entry without locking.
-    private final String canonicalInput;
-    private final List<String> initialSegments;
-
+    // The source is either a canonical String or an immutable List<String>. Keep it final so
+    // concurrent readers can reconstruct either representation even if they see a cache miss.
+    private final Object source;
     private final boolean isAbsolute;
     private final boolean isFolder;
 
-    private transient List<String> parsedSegments;
+    private transient List<String> cachedSegments;
     private transient String stringRepresentation;
     private transient Path normalizedPath;
 
     private Path(final Iterable<String> segments, final boolean isAbsolute, boolean isFolder) {
-        this.canonicalInput = null;
-        this.initialSegments = ImmutableList.copyOf(segments);
+        this.cachedSegments = ImmutableList.copyOf(segments);
+        this.source = cachedSegments;
         this.isAbsolute = isAbsolute;
         this.isFolder = isFolder;
     }
@@ -91,17 +89,18 @@ public final class Path implements Comparable<Path> {
         isFolder = input.endsWith(SEPARATOR);
         // Only repeated separators and dot-prefixed segments need inspection before use.
         if (input.contains("//") || input.startsWith(".") || input.contains("/.")) {
-            canonicalInput = null;
-            initialSegments = split(input);
-            if (initialSegments.contains(ILLEGAL_SEGMENT)) {
+            List<String> segments = split(input);
+            cachedSegments = segments;
+            source = segments;
+            if (segments.contains(ILLEGAL_SEGMENT)) {
                 throw new SafeIllegalArgumentException(
                         "Path contains illegal segments",
-                        UnsafeArg.of("segments", initialSegments),
+                        UnsafeArg.of("segments", segments),
                         SafeArg.of("illegalSegment", ILLEGAL_SEGMENT));
             }
         } else {
-            canonicalInput = input;
-            initialSegments = null;
+            stringRepresentation = input;
+            source = input;
         }
     }
 
@@ -123,8 +122,9 @@ public final class Path implements Comparable<Path> {
     }
 
     private Path normalizeInternal() {
-        Deque<String> normalSegments = new ArrayDeque<>(initialSegments.size());
-        for (String segment : initialSegments) {
+        List<String> segments = getSegments();
+        Deque<String> normalSegments = new ArrayDeque<>(segments.size());
+        for (String segment : segments) {
             if (segment.equals(BACKWARDS_PATH)) {
                 normalSegments.pollLast();
             } else {
@@ -140,7 +140,7 @@ public final class Path implements Comparable<Path> {
      * Backward navigation in empty paths is a no-op, e.g., {@code a/../..} normalizes to the empty path.
      */
     public Path normalize() {
-        if (canonicalInput != null) {
+        if (source instanceof String) {
             return this;
         }
         Path path = this.normalizedPath;
@@ -155,11 +155,13 @@ public final class Path implements Comparable<Path> {
      * Returns the {@link Path#ROOT_PATH root path} if the given path is absolute, or {@code null} else.
      */
     public Path getRoot() {
-        if (isAbsolute && (canonicalInput != null ? canonicalInput.length() > 1 : !initialSegments.isEmpty())) {
-            return ROOT_PATH;
-        } else {
+        if (!isAbsolute) {
             return null;
         }
+        boolean hasSegments = source instanceof String text
+                ? text.length() > 1
+                : !getSegments().isEmpty();
+        return hasSegments ? ROOT_PATH : null;
     }
 
     /** Returns true iff the string representation of this path ends with {@link #SEPARATOR "/"}. */
@@ -329,15 +331,14 @@ public final class Path implements Comparable<Path> {
      * the segments of path {@code /abc/def} are {@code abc} and {@code def}.
      */
     public List<String> getSegments() {
-        if (initialSegments != null) {
-            return initialSegments;
+        List<String> result = cachedSegments;
+        if (result == null) {
+            @SuppressWarnings("unchecked") // A non-string source is always an immutable list of strings.
+            List<String> parsed = source instanceof String text ? split(text) : (List<String>) source;
+            cachedSegments = parsed;
+            return parsed;
         }
-        List<String> segments = parsedSegments;
-        if (segments == null) {
-            segments = split(canonicalInput);
-            parsedSegments = segments;
-        }
-        return segments;
+        return result;
     }
 
     @Override
@@ -359,13 +360,14 @@ public final class Path implements Comparable<Path> {
     }
 
     private String toStringInternal() {
-        if (initialSegments.isEmpty()) {
+        List<String> segments = getSegments();
+        if (segments.isEmpty()) {
             return isAbsolute ? SEPARATOR : "";
         } else {
             String prefix = isAbsolute ? SEPARATOR : "";
             String suffix = isFolder ? SEPARATOR : "";
 
-            return prefix + PATH_JOINER.join(initialSegments) + suffix;
+            return prefix + PATH_JOINER.join(segments) + suffix;
         }
     }
 
@@ -373,12 +375,9 @@ public final class Path implements Comparable<Path> {
     @JsonValue
     @Override
     public String toString() {
-        if (canonicalInput != null) {
-            return canonicalInput;
-        }
         String path = this.stringRepresentation;
         if (path == null) {
-            path = toStringInternal();
+            path = source instanceof String text ? text : toStringInternal();
             this.stringRepresentation = path;
         }
         return path;
