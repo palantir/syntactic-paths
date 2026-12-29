@@ -64,9 +64,8 @@ public final class Path implements Comparable<Path> {
     private static final char ILLEGAL_CHARACTER = (char) 0;
     private static final String ILLEGAL_SEGMENT = ".";
 
-    private final List<String> segments;
+    private final List<String> initialSegments;
 
-    private final int size;
     private final boolean isAbsolute;
     private final boolean isFolder;
 
@@ -75,8 +74,7 @@ public final class Path implements Comparable<Path> {
     private transient Path normalizedPath;
 
     private Path(final Iterable<String> segments, final boolean isAbsolute, boolean isFolder) {
-        this.segments = ImmutableList.copyOf(segments);
-        this.size = this.segments.size();
+        this.initialSegments = ImmutableList.copyOf(segments);
         this.isAbsolute = isAbsolute;
         this.isFolder = isFolder;
     }
@@ -110,8 +108,8 @@ public final class Path implements Comparable<Path> {
     }
 
     private Path normalizeInternal() {
-        Deque<String> normalSegments = new ArrayDeque<>(size);
-        for (String segment : segments) {
+        Deque<String> normalSegments = new ArrayDeque<>(initialSegments.size());
+        for (String segment : initialSegments) {
             if (segment.equals(BACKWARDS_PATH)) {
                 normalSegments.pollLast();
             } else {
@@ -139,7 +137,7 @@ public final class Path implements Comparable<Path> {
      * Returns the {@link Path#ROOT_PATH root path} if the given path is absolute, or {@code null} else.
      */
     public Path getRoot() {
-        if (size > 0 && isAbsolute) {
+        if (isAbsolute && !initialSegments.isEmpty()) {
             return ROOT_PATH;
         } else {
             return null;
@@ -156,15 +154,16 @@ public final class Path implements Comparable<Path> {
      */
     public Path getFileName() {
         Path normal = normalize();
+        List<String> segments = normal.getSegments();
 
-        if (normal.segments.isEmpty()) {
+        if (segments.isEmpty()) {
             return null;
         }
 
-        if (normal.size == 1 && !normal.isAbsolute) {
+        if (segments.size() == 1 && !normal.isAbsolute) {
             return this;
         } else {
-            return new Path(normal.segments.get(normal.size - 1));
+            return new Path(segments.get(segments.size() - 1));
         }
     }
 
@@ -174,13 +173,14 @@ public final class Path implements Comparable<Path> {
      */
     public Path getParent() {
         Path normal = normalize();
+        List<String> segments = normal.getSegments();
 
-        if (normal.size == 0) {
+        if (segments.isEmpty()) {
             return null;
-        } else if (normal.size == 1) {
+        } else if (segments.size() == 1) {
             return getRoot(); // null if path is relative
         } else {
-            return new Path(normal.segments.subList(0, normal.size - 1), normal.isAbsolute, true);
+            return new Path(segments.subList(0, segments.size() - 1), normal.isAbsolute, true);
         }
     }
 
@@ -201,15 +201,17 @@ public final class Path implements Comparable<Path> {
             return other;
         }
 
+        List<String> base = getSegments();
+        List<String> child = other.getSegments();
         List<String> resolvedSegments;
-        if (size == 0) {
-            resolvedSegments = other.segments;
-        } else if (other.size == 0) {
-            resolvedSegments = segments;
+        if (base.isEmpty()) {
+            resolvedSegments = child;
+        } else if (child.isEmpty()) {
+            resolvedSegments = base;
         } else {
-            resolvedSegments = ImmutableList.<String>builderWithExpectedSize(size + other.size)
-                    .addAll(segments)
-                    .addAll(other.segments)
+            resolvedSegments = ImmutableList.<String>builderWithExpectedSize(base.size() + child.size())
+                    .addAll(base)
+                    .addAll(child)
                     .build();
         }
         return new Path(resolvedSegments, isAbsolute, other.isFolder);
@@ -239,18 +241,20 @@ public final class Path implements Comparable<Path> {
                     UnsafeArg.of("left", left),
                     UnsafeArg.of("right", right));
         }
-        if (left.size >= right.size || !left.segments.equals(right.segments.subList(0, left.size))) {
+        List<String> prefix = left.getSegments();
+        List<String> target = right.getSegments();
+        if (prefix.size() >= target.size() || !prefix.equals(target.subList(0, prefix.size()))) {
             throw new SafeIllegalArgumentException(
                     "Relativize requires this path to be a proper prefix of the other path",
                     UnsafeArg.of("left", left),
                     UnsafeArg.of("right", right));
         }
 
-        if (left.size == 0 && !left.isAbsolute) {
+        if (prefix.isEmpty() && !left.isAbsolute) {
             return right;
         }
 
-        return new Path(right.segments.subList(left.size, right.size), false, right.isFolder);
+        return new Path(target.subList(prefix.size(), target.size()), false, right.isFolder);
     }
 
     /** Equivalent to {@code relativize(new Path(other)}. */
@@ -268,7 +272,7 @@ public final class Path implements Comparable<Path> {
         Path left = this.normalize();
         Path right = other.normalize();
 
-        if (left.size < right.size) {
+        if (left.getSegments().size() < right.getSegments().size()) {
             return false;
         }
 
@@ -289,21 +293,13 @@ public final class Path implements Comparable<Path> {
         Path left = this.normalize();
         Path right = other.normalize();
 
-        if (left.size < right.size) {
+        List<String> segments = left.getSegments();
+        List<String> suffix = right.getSegments();
+        int offset = segments.size() - suffix.size();
+        if (offset < 0 || (right.isAbsolute && (!left.isAbsolute || offset != 0))) {
             return false;
-        } else if (left.size == right.size) {
-            if (!left.isAbsolute() && right.isAbsolute) {
-                return false;
-            } else {
-                return left.segments.equals(right.segments);
-            }
-        } else {
-            if (right.isAbsolute) {
-                return false;
-            } else {
-                return left.segments.subList(left.size - right.size, left.size).equals(right.segments);
-            }
         }
+        return segments.subList(offset, segments.size()).equals(suffix);
     }
 
     /**
@@ -323,7 +319,7 @@ public final class Path implements Comparable<Path> {
      * the segments of path {@code /abc/def} are {@code abc} and {@code def}.
      */
     public List<String> getSegments() {
-        return segments;
+        return initialSegments;
     }
 
     @Override
@@ -341,17 +337,17 @@ public final class Path implements Comparable<Path> {
 
     @Override
     public int hashCode() {
-        return segments.hashCode();
+        return getSegments().hashCode();
     }
 
     private String toStringInternal() {
-        if (size == 0) {
+        if (initialSegments.isEmpty()) {
             return isAbsolute ? SEPARATOR : "";
         } else {
             String prefix = isAbsolute ? SEPARATOR : "";
             String suffix = isFolder ? SEPARATOR : "";
 
-            return prefix + PATH_JOINER.join(segments) + suffix;
+            return prefix + PATH_JOINER.join(initialSegments) + suffix;
         }
     }
 
