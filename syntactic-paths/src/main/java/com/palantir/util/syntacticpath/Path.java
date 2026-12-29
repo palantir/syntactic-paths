@@ -22,7 +22,6 @@ import com.google.common.base.Joiner;
 import com.google.common.base.Splitter;
 import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Iterables;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.SafeArg;
 import com.palantir.logsafe.Unsafe;
@@ -200,9 +199,20 @@ public final class Path implements Comparable<Path> {
     public Path resolve(Path other) {
         if (other.isAbsolute) {
             return other;
-        } else {
-            return new Path(Iterables.concat(this.segments, other.segments), this.isAbsolute, other.isFolder);
         }
+
+        List<String> resolvedSegments;
+        if (size == 0) {
+            resolvedSegments = other.segments;
+        } else if (other.size == 0) {
+            resolvedSegments = segments;
+        } else {
+            resolvedSegments = ImmutableList.<String>builderWithExpectedSize(size + other.size)
+                    .addAll(segments)
+                    .addAll(other.segments)
+                    .build();
+        }
+        return new Path(resolvedSegments, isAbsolute, other.isFolder);
     }
 
     /** Equivalent to {@code resolve(new Path(other)}. */
