@@ -18,7 +18,6 @@ package com.palantir.util.syntacticpath;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
-import com.google.common.base.Joiner;
 import com.google.common.collect.ImmutableList;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.SafeArg;
@@ -58,7 +57,6 @@ public final class Path implements Comparable<Path> {
     public static final String SEPARATOR = "/";
     public static final String BACKWARDS_PATH = "..";
 
-    private static final Joiner PATH_JOINER = Joiner.on(SEPARATOR_CHAR).skipNulls();
     private static final char ILLEGAL_CHARACTER = (char) 0;
     private static final String ILLEGAL_SEGMENT = ".";
 
@@ -368,12 +366,13 @@ public final class Path implements Comparable<Path> {
         List<String> segments = getSegments();
         if (segments.isEmpty()) {
             return isAbsolute ? SEPARATOR : "";
-        } else {
-            String prefix = isAbsolute ? SEPARATOR : "";
-            String suffix = isFolder ? SEPARATOR : "";
-
-            return prefix + PATH_JOINER.join(segments) + suffix;
         }
+
+        StringJoiner joined = newSegmentJoiner(isAbsolute, isFolder);
+        for (int i = 0; i < segments.size(); i++) {
+            joined.add(segments.get(i));
+        }
+        return joined.toString();
     }
 
     /** Returns the string representation of this (non-normalized) path. */
