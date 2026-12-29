@@ -31,7 +31,7 @@ public final class Paths {
      */
     public static Path get(String... segments) {
         Preconditions.checkNotNull(segments, "segments cannot be null");
-        StringJoiner joined = new StringJoiner(Path.SEPARATOR);
+        StringJoiner joined = Path.newSegmentJoiner(false, false);
         for (String segment : segments) {
             if (!Strings.isNullOrEmpty(segment)) {
                 joined.add(segment);

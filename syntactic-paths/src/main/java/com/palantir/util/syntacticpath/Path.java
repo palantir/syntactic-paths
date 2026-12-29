@@ -28,6 +28,7 @@ import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.StringJoiner;
 
 /**
  * OS-independent implementation of Unix-style syntactic paths, loosely analogous to {@code sun.nio.fs.UnixPath}.
@@ -357,6 +358,10 @@ public final class Path implements Comparable<Path> {
     @Override
     public int hashCode() {
         return getSegments().hashCode();
+    }
+
+    static StringJoiner newSegmentJoiner(boolean absolute, boolean folder) {
+        return new StringJoiner(SEPARATOR, absolute ? SEPARATOR : "", folder ? SEPARATOR : "");
     }
 
     private String toStringInternal() {
